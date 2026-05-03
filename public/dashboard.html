@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="User Dashboard - Database Systems Lab Assignment">
+    <title>Dashboard | Auth System</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="bg-animation">
+        <div class="orb"></div><div class="orb"></div><div class="orb"></div>
+    </div>
+
+    <div class="dashboard-wrapper">
+        <!-- Navigation Bar -->
+        <nav class="navbar">
+            <div class="brand">🔐 AuthSurvey</div>
+            <div class="nav-links">
+                <a href="dashboard.html" class="active">Dashboard</a>
+                <a href="survey.html">Survey Form</a>
+                <span class="nav-user" id="navUser">Welcome!</span>
+                <button class="btn-logout" onclick="logout()">Logout</button>
+            </div>
+        </nav>
+
+        <!-- Dashboard Content -->
+        <div class="dashboard-content">
+            <div class="welcome-section">
+                <h1>Hello, <span id="welcomeName">User</span>! 👋</h1>
+                <p>Welcome to the Database Systems Lab Assignment Portal</p>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">👤</div>
+                    <div class="stat-value" id="statUsername">—</div>
+                    <div class="stat-label">Your Username</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📧</div>
+                    <div class="stat-value" id="statEmail" style="font-size:16px;">—</div>
+                    <div class="stat-label">Your Email</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📋</div>
+                    <div class="stat-value" id="statSurveys">0</div>
+                    <div class="stat-label">Total Survey Responses</div>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <h2 style="margin-bottom:20px; font-size:20px;">Quick Actions</h2>
+            <div class="quick-actions">
+                <a href="survey.html" class="action-card">
+                    <div class="action-icon">📝</div>
+                    <h3>Take Survey</h3>
+                    <p>Fill out the lab satisfaction survey form with 12 questions about your experience.</p>
+                </a>
+                <div class="action-card" onclick="viewResponses()">
+                    <div class="action-icon">📊</div>
+                    <h3>View Responses</h3>
+                    <p>See all submitted survey responses in a table format.</p>
+                </div>
+                <div class="action-card" onclick="showToast('Profile settings coming soon!','info')">
+                    <div class="action-icon">⚙️</div>
+                    <h3>Account Settings</h3>
+                    <p>Manage your account details and security preferences.</p>
+                </div>
+            </div>
+
+            <!-- Responses Table (hidden by default) -->
+            <div id="responsesSection" style="display:none; margin-top:40px;">
+                <h2 style="margin-bottom:16px; font-size:20px;">📊 Survey Responses</h2>
+                <div style="overflow-x:auto; background:var(--glass-bg); border:1px solid var(--glass-border); border-radius:var(--radius); padding:20px;">
+                    <table id="responsesTable" style="width:100%; border-collapse:collapse; font-size:13px;">
+                        <thead>
+                            <tr style="border-bottom:1px solid var(--glass-border);">
+                                <th style="padding:12px 8px; text-align:left; color:var(--text-secondary);">#</th>
+                                <th style="padding:12px 8px; text-align:left; color:var(--text-secondary);">Name</th>
+                                <th style="padding:12px 8px; text-align:left; color:var(--text-secondary);">Email</th>
+                                <th style="padding:12px 8px; text-align:left; color:var(--text-secondary);">Gender</th>
+                                <th style="padding:12px 8px; text-align:left; color:var(--text-secondary);">Satisfaction</th>
+                                <th style="padding:12px 8px; text-align:left; color:var(--text-secondary);">Rating</th>
+                                <th style="padding:12px 8px; text-align:left; color:var(--text-secondary);">Date</th>
+                            </tr>
+                        </thead>
+                        <tbody id="responsesBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        // Load user info on page load
+        (async () => {
+            const session = await checkAuth();
+            if (session && session.user) {
+                document.getElementById('welcomeName').textContent = session.user.username;
+                document.getElementById('navUser').textContent = `👤 ${session.user.username}`;
+                document.getElementById('statUsername').textContent = session.user.username;
+                document.getElementById('statEmail').textContent = session.user.email;
+            }
+            // Load survey count
+            try {
+                const res = await fetch('/api/survey/responses');
+                const data = await res.json();
+                if (data.success) document.getElementById('statSurveys').textContent = data.count;
+            } catch(e) {}
+        })();
+
+        // View responses
+        async function viewResponses() {
+            const section = document.getElementById('responsesSection');
+            section.style.display = section.style.display === 'none' ? 'block' : 'none';
+            if (section.style.display === 'block') {
+                try {
+                    const res = await fetch('/api/survey/responses');
+                    const data = await res.json();
+                    const tbody = document.getElementById('responsesBody');
+                    tbody.innerHTML = '';
+                    if (data.data && data.data.length > 0) {
+                        data.data.forEach((r, i) => {
+                            tbody.innerHTML += `<tr style="border-bottom:1px solid var(--glass-border);">
+                                <td style="padding:10px 8px;">${i+1}</td>
+                                <td style="padding:10px 8px;">${r.name}</td>
+                                <td style="padding:10px 8px;">${r.email}</td>
+                                <td style="padding:10px 8px;">${r.gender}</td>
+                                <td style="padding:10px 8px;">${r.satisfaction_level}</td>
+                                <td style="padding:10px 8px;">${'⭐'.repeat(r.lab_infrastructure_rating)}</td>
+                                <td style="padding:10px 8px;">${r.submission_date?.split('T')[0] || ''}</td>
+                            </tr>`;
+                        });
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="7" style="padding:20px; text-align:center; color:var(--text-muted);">No responses yet.</td></tr>';
+                    }
+                } catch(e) { showToast('Failed to load responses.','error'); }
+            }
+        }
+    </script>
+</body>
+</html>
